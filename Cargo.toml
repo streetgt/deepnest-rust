@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/deepnest-core", "crates/deepnest-io", "crates/deepnest-cli", "crates/deepnest-gui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Unofficial Rust port of Deepnest, the nesting tool for laser, plasma and CNC cutting"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 4

@@ -1,0 +1,95 @@
+name: Windows portable build
+
+# Builds a zip with the desktop app and the command line tool that runs on any 64-bit
+# Windows 10/11 without installing anything.
+#
+# - Run it by hand from the Actions tab to get the zip as a build artifact.
+# - Push a tag like v0.1.0 to also publish the zip as a GitHub release.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  # Link the C runtime statically, so the exe needs no Visual C++ redistributable.
+  RUSTFLAGS: -C target-feature=+crt-static
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc --version
+
+      - name: Check the tag matches the version in Cargo.toml
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "The tag is $env:GITHUB_REF_NAME but Cargo.toml says $version. Set the version in Cargo.toml (and run cargo build to update Cargo.lock) before tagging."
+          }
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --workspace --release --locked
+
+      - name: Build
+        run: cargo build --release --locked -p deepnest-gui -p deepnest-cli
+
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { $env:GITHUB_SHA.Substring(0, 7) }
+          $name = "deepnest-rust-$version-windows-x64-portable"
+          New-Item -ItemType Directory -Force "dist/pkg/$name" | Out-Null
+          Copy-Item target/release/deepnest.exe, target/release/deepnest-cli.exe "dist/pkg/$name/"
+          Copy-Item README.md, LICENSE, LICENSE-MIT-upstream, NOTICE "dist/pkg/$name/"
+          New-Item -ItemType Directory -Force "dist/pkg/$name/samples" | Out-Null
+          Copy-Item assets/henny-penny.svg, assets/mrs-saint-delafield.svg "dist/pkg/$name/samples/"
+          @"
+          deepnest-rust $version (commit $env:GITHUB_SHA)
+          Source code: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA
+
+          deepnest.exe      the desktop app, just double-click it
+          deepnest-cli.exe  the command line tool, run it with --help
+          samples\          drawings to try it with
+
+          Nothing needs to be installed. Licensed under the GPL v3 or later, see LICENSE and NOTICE.
+          "@ -replace '(?m)^ {10}', '' | Set-Content "dist/pkg/$name/READ-ME-FIRST.txt" -Encoding utf8
+          Compress-Archive -Path "dist/pkg/$name" -DestinationPath "dist/$name.zip"
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - name: Check the packaged tool runs
+        shell: pwsh
+        run: |
+          $dir = "dist/pkg/${{ steps.package.outputs.name }}"
+          & "$dir/deepnest-cli.exe" "$dir/samples/henny-penny.svg" --sheet 185x110mm:2 -g 1 -o dist/check.svg
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path dist/check.svg)) { throw "packaged deepnest-cli did not produce a nest" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          # GitHub zips artifacts itself: upload the folder, not our zip, so the download
+          # is a single zip with the app folder inside.
+          name: ${{ steps.package.outputs.name }}
+          path: dist/pkg
+          if-no-files-found: error
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ steps.package.outputs.name }}.zip
+          generate_release_notes: true

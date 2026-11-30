@@ -1,0 +1,12 @@
+[package]
+name = "deepnest-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description.workspace = true
+
+[dependencies]
+deepnest-core = { version = "0.1.0", path = "../deepnest-core" }
+dxf = "0.6.2"
+serde_json = "1.0.154"
+usvg = { version = "0.50.0", default-features = false }

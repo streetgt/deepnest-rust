@@ -1,0 +1,54 @@
+deepnest-rust
+Copyright (C) 2026 deepnest-rust contributors
+
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See the GNU General Public License in the file LICENSE for more details.
+
+
+Based on Deepnest
+-----------------
+
+deepnest-rust is an unofficial, independent Rust port of Deepnest.
+
+    Original project, by Jack Qiao:   https://github.com/Jack000/Deepnest
+    Its predecessor, SVGnest:         https://github.com/Jack000/SVGnest
+    Community continuation, which
+    this port was written against:    https://github.com/deepnest-next/deepnest
+
+It is not affiliated with or endorsed by Jack Qiao or the deepnest-next maintainers.
+
+The nesting approach (no-fit polygons, greedy placement, genetic algorithm and its
+fitness function) follows the design of Deepnest and of SVGnest before it:
+
+    Copyright (c) 2015 Jack Qiao
+    Copyright (c) 2023-2024 Deepnest Contributors
+    Copyright (c) 2024 deepnest-next Contributors
+
+deepnest-next/deepnest is published under the MIT licence, reproduced in
+LICENSE-MIT-upstream. Its
+LICENSES.md additionally lists the file main/deepnest.js as GPLv3. No source code of
+Deepnest is included here, but because this port follows that file's design, it is
+released under the GPL so that it complies under either reading.
+
+
+Sample drawings
+---------------
+
+The files in assets/ are taken from the test suite of Deepnest (MIT, as above).
+assets/henny-penny.svg and assets/mrs-saint-delafield.svg contain glyph outlines of the
+fonts Henny Penny and Mrs Saint Delafield, which are distributed under the SIL Open Font
+License 1.1.
+
+
+Third-party libraries
+---------------------
+
+The Rust crates this project depends on are under permissive licences (MIT, Apache-2.0,
+BSD, Zlib, ISC, BSL-1.0, Unicode-3.0 and similar). The desktop app embeds the default
+fonts of egui, which are under the SIL Open Font License 1.1 and the Ubuntu Font Licence
+1.0. Run `cargo metadata` or `cargo tree` for the full list.
