@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use deepnest_core::geom::{Bounds, Motion};
+use deepnest_core::geom::Bounds;
 use deepnest_core::{NestResult, Point};
 
 use crate::model::{Part, Path, Seg, UNITS_PER_INCH, UNITS_PER_MM};
@@ -141,12 +141,13 @@ pub fn export_svg(parts: &[Part], result: &NestResult, options: &ExportOptions) 
             let m = placement.motion;
             let _ = writeln!(
                 s,
-                r#"    <g id="part-{}" data-name="{}" transform="translate({} {}) rotate({})">"#,
+                r#"    <g id="part-{}" data-name="{}" transform="translate({} {}) rotate({}){}">"#,
                 placement.id,
                 xml_escape(&part.name),
                 num(m.x),
                 num(m.y),
-                num(m.rotation)
+                num(m.rotation),
+                if placement.mirrored { " scale(-1 1)" } else { "" }
             );
             for path in &part.paths {
                 let _ = writeln!(s, r#"      <path d="{}"/>"#, path_data(path));
@@ -194,8 +195,8 @@ pub fn export_dxf(parts: &[Part], result: &NestResult, options: &ExportOptions) 
     }
     s.push_str("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
 
-    let emit = |s: &mut String, path: &Path, motion: &Motion, ox: f64, oy: f64, layer: &str| {
-        let mut pts: Vec<Point> = path.transformed(motion).flatten(tol).into_iter().map(|p| to_dxf(p, ox, oy)).collect();
+    let emit = |s: &mut String, path: &Path, place: &dyn Fn(Point) -> Point, ox: f64, oy: f64, layer: &str| {
+        let mut pts: Vec<Point> = path.map(place).flatten(tol).into_iter().map(|p| to_dxf(p, ox, oy)).collect();
         let mut closed = path.closed;
         if closed && pts.len() > 2 && pts[0].dist(pts[pts.len() - 1]) < 1e-9 {
             pts.pop();
@@ -210,12 +211,12 @@ pub fn export_dxf(parts: &[Part], result: &NestResult, options: &ExportOptions) 
         let (ox, oy) = lay.offsets[i];
         if options.include_sheets {
             for path in &parts[sheet.sheet_source].paths {
-                emit(&mut s, path, &Motion::IDENTITY, ox, oy, "SHEET");
+                emit(&mut s, path, &|p| p, ox, oy, "SHEET");
             }
         }
         for placement in &sheet.placements {
             for path in &parts[placement.source].paths {
-                emit(&mut s, path, &placement.motion, ox, oy, "PARTS");
+                emit(&mut s, path, &|p| placement.apply(p), ox, oy, "PARTS");
             }
         }
     }
@@ -224,7 +225,8 @@ pub fn export_dxf(parts: &[Part], result: &NestResult, options: &ExportOptions) 
 }
 
 /// Placement data for other tools. Lengths are in the requested unit, rotations in
-/// degrees; apply "rotate about the part drawing's origin, then translate".
+/// degrees; apply "rotate about the part drawing's origin, then translate". Where
+/// `mirrored` is true, negate the part's x coordinates first.
 pub fn export_json(parts: &[Part], result: &NestResult, options: &ExportOptions) -> String {
     let f = options.unit.factor();
     let sheets: Vec<serde_json::Value> = result
@@ -246,6 +248,7 @@ pub fn export_json(parts: &[Part], result: &NestResult, options: &ExportOptions)
                     "x": p.motion.x / f,
                     "y": p.motion.y / f,
                     "rotation": p.motion.rotation,
+                    "mirrored": p.mirrored,
                 })).collect::<Vec<_>>(),
             })
         })
@@ -302,17 +305,14 @@ pub fn sheet_file_name(path: &std::path::Path, number: usize) -> std::path::Path
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deepnest_core::{Config, PartInput, nest};
+    use deepnest_core::{Config, nest};
 
     #[test]
     fn one_result_per_sheet() {
         let mut square = Part::rect_sheet(60.0, 60.0, 3);
         square.is_sheet = false;
         let parts = vec![Part::rect_sheet(100.0, 100.0, 3), square];
-        let inputs: Vec<PartInput> = parts
-            .iter()
-            .map(|p| PartInput { polygon: p.polygon.clone(), quantity: p.quantity, is_sheet: p.is_sheet })
-            .collect();
+        let inputs = crate::nest_inputs(&parts);
         let result = nest(&inputs, Config::default(), 1).unwrap();
         assert_eq!(result.sheets.len(), 3);
 

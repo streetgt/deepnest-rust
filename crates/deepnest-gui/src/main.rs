@@ -358,7 +358,7 @@ impl App {
                     ui.strong(format!("Size ({})", unit.suffix()));
                     ui.strong("Sheet").on_hover_text("Tick to use this outline as material to nest on");
                     ui.strong("Qty");
-                    ui.strong("Mirror").on_hover_text("Flip the part left to right, e.g. for a drawing made from the other side");
+                    ui.strong("Mirror").on_hover_text("Flip a part left to right, e.g. for a drawing made from the other side. On a sheet, everything nested on it is mirrored too.");
                     ui.label("");
                     ui.end_row();
                     for (i, part) in self.parts.iter_mut().enumerate() {
@@ -372,7 +372,11 @@ impl App {
                         ui.add(egui::DragValue::new(&mut part.quantity).range(0..=9999).speed(0.1));
                         if ui
                             .selectable_label(part.mirrored, "⬌")
-                            .on_hover_text(if part.mirrored { "Mirrored. Click to flip back." } else { "Mirror this part" })
+                            .on_hover_text(match (part.is_sheet, part.mirrored) {
+                                (true, false) => "Mirror this sheet together with everything nested on it",
+                                (false, false) => "Mirror this part",
+                                (_, true) => "Mirrored. Click to flip back.",
+                            })
                             .clicked()
                         {
                             mirror = Some(i);

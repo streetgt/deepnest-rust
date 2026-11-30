@@ -14,7 +14,7 @@ fn assert_valid(parts: &[PartInput], result: &NestResult, spacing: f64) {
     for s in &result.sheets {
         let sheet_poly = &parts[s.sheet_source].polygon;
         let placed: Vec<Polygon> =
-            s.placements.iter().map(|p| parts[p.source].polygon.transformed(&p.motion)).collect();
+            s.placements.iter().map(|p| p.place(&parts[p.source].polygon)).collect();
         for (i, a) in placed.iter().enumerate() {
             let inside = intersection_area(a, sheet_poly);
             assert!(
@@ -136,7 +136,7 @@ fn spacing_is_respected() {
     // minimum vertex-to-outline distance between any two parts
     for s in &r.sheets {
         let placed: Vec<Polygon> =
-            s.placements.iter().map(|p| parts[p.source].polygon.transformed(&p.motion)).collect();
+            s.placements.iter().map(|p| p.place(&parts[p.source].polygon)).collect();
         for (i, a) in placed.iter().enumerate() {
             for (j, b) in placed.iter().enumerate() {
                 if i == j {

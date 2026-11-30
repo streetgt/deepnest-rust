@@ -163,6 +163,9 @@ impl Part {
 
     /// Flip the part left to right, in place: it keeps its bounding box. Mirroring twice
     /// gives the original back.
+    ///
+    /// On a sheet this also mirrors everything that gets nested on it; see
+    /// [`crate::sheet_mirror`].
     pub fn mirror(&mut self) {
         let b = self.bounds();
         let axis = b.min_x + b.max_x;

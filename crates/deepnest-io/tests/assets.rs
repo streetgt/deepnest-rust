@@ -13,14 +13,14 @@ fn load(name: &str) -> Vec<Part> {
 }
 
 fn inputs(parts: &[Part]) -> Vec<PartInput> {
-    parts.iter().map(|p| PartInput { polygon: p.polygon.clone(), quantity: p.quantity, is_sheet: p.is_sheet }).collect()
+    deepnest_io::nest_inputs(parts)
 }
 
 /// Largest overlap between any two placed parts, relative to the smaller part.
 fn worst_overlap(parts: &[Part], result: &NestResult) -> f64 {
     let mut worst: f64 = 0.0;
     for s in &result.sheets {
-        let placed: Vec<Polygon> = s.placements.iter().map(|p| parts[p.source].polygon.transformed(&p.motion)).collect();
+        let placed: Vec<Polygon> = s.placements.iter().map(|p| p.place(&parts[p.source].polygon)).collect();
         for (i, a) in placed.iter().enumerate() {
             for b in placed.iter().skip(i + 1) {
                 let o = intersection_area(a, b) / a.material_area().min(b.material_area());
@@ -50,7 +50,7 @@ fn letters_nest_without_overlap() {
     for s in &result.sheets {
         let sheet = &parts[s.sheet_source].polygon;
         for p in &s.placements {
-            let placed = parts[p.source].polygon.transformed(&p.motion);
+            let placed = p.place(&parts[p.source].polygon);
             let inside = intersection_area(&placed, sheet);
             assert!((inside - placed.material_area()).abs() < 1e-3 * placed.material_area(), "{} leaves the sheet", parts[p.source].name);
         }

@@ -1,6 +1,6 @@
 //! Drawing of parts and nests.
 
-use deepnest_core::geom::{Bounds, Motion};
+use deepnest_core::geom::Bounds;
 use deepnest_core::{NestResult, Point};
 use deepnest_io::Part;
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
@@ -225,13 +225,12 @@ pub fn nest_view(ui: &mut egui::Ui, parts: &[Part], shapes: &[PartShape], result
             Stroke::new(1.5, sheet_colour),
         );
         for placement in &sheet.placements {
-            let motion: Motion = placement.motion;
             let shape = &shapes[placement.source];
             draw_lines(
                 &painter,
                 shape,
                 |p| {
-                    let q = motion.apply(p);
+                    let q = placement.apply(p);
                     to_screen(Vec2::new(q.x as f32, q.y as f32) + offset)
                 },
                 Stroke::new(1.2, part_colour(placement.source, dark)),

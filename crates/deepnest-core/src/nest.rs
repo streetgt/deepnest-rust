@@ -89,6 +89,25 @@ pub struct Placement {
     /// Unique id of this copy.
     pub id: usize,
     pub motion: Motion,
+    /// When set, the part is flipped left to right (its x coordinates negated) before
+    /// `motion` is applied. The nester itself never sets this; it is used for sheets that
+    /// are mirrored as a whole.
+    #[serde(default)]
+    pub mirrored: bool,
+}
+
+impl Placement {
+    /// Where a point of the part's original geometry ends up.
+    pub fn apply(&self, p: crate::geom::Point) -> crate::geom::Point {
+        let p = if self.mirrored { crate::geom::Point::new(-p.x, p.y) } else { p };
+        self.motion.apply(p)
+    }
+
+    /// The part's polygon at its placed position.
+    pub fn place(&self, polygon: &Polygon) -> Polygon {
+        let ring = |r: &Ring| r.iter().map(|p| self.apply(*p)).collect::<Ring>();
+        Polygon { outer: ring(&polygon.outer), holes: polygon.holes.iter().map(ring).collect() }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -365,9 +384,4 @@ pub fn nest(parts: &[PartInput], config: Config, generations: usize) -> Result<N
         nester.step(&cancel);
     }
     Ok(nester.best().cloned().expect("at least one layout is evaluated"))
-}
-
-/// The outline of a placed copy, for display and verification.
-pub fn placed_polygon(polygon: &Polygon, motion: &Motion) -> Polygon {
-    polygon.transformed(motion)
 }

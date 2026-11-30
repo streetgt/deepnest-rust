@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-use deepnest_core::{Config, Nester, PartInput, PlacementType};
+use deepnest_core::{Config, Nester, PlacementType};
 use deepnest_io::{ExportOptions, ImportOptions, LengthUnit, Part, UNITS_PER_INCH, UNITS_PER_MM};
 
 const HELP: &str = "\
@@ -231,10 +231,7 @@ fn run() -> Result<(), String> {
     let n_sheets: usize = parts.iter().filter(|p| p.is_sheet).map(|p| p.quantity).sum();
     eprintln!("nesting {n_parts} part(s) on up to {n_sheets} sheet(s)");
 
-    let inputs: Vec<PartInput> = parts
-        .iter()
-        .map(|p| PartInput { polygon: p.polygon.clone(), quantity: p.quantity, is_sheet: p.is_sheet })
-        .collect();
+    let inputs = deepnest_io::nest_inputs(&parts);
     let mut nester = Nester::new(&inputs, args.config.clone()).map_err(|e| e.to_string())?;
     for &skipped in &nester.skipped {
         eprintln!("warning: \"{}\" is too small for the chosen spacing/tolerance and is left out", parts[skipped].name);
@@ -266,7 +263,7 @@ fn run() -> Result<(), String> {
         }
     }
 
-    let best = nester.best().ok_or("no layout was found")?.clone();
+    let best = deepnest_io::finish_result(&parts, nester.best().ok_or("no layout was found")?.clone());
     println!("placed:       {} of {}", best.placed, best.total);
     println!("sheets used:  {}", best.sheets.len());
     println!("utilisation:  {:.2}%", best.utilisation);

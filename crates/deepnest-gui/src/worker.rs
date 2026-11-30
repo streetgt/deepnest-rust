@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use deepnest_core::{Config, NestResult, Nester, PartInput};
+use deepnest_core::{Config, NestResult, Nester};
 use deepnest_io::Part;
 use eframe::egui;
 
@@ -29,10 +29,7 @@ pub struct Job {
 impl Job {
     /// Validate the input and start nesting. The search runs until [`Job::stop`].
     pub fn start(parts: Arc<Vec<Part>>, config: Config, ctx: egui::Context) -> Result<Job, String> {
-        let inputs: Vec<PartInput> = parts
-            .iter()
-            .map(|p| PartInput { polygon: p.polygon.clone(), quantity: p.quantity, is_sheet: p.is_sheet })
-            .collect();
+        let inputs = deepnest_io::nest_inputs(&parts);
         let mut nester = Nester::new(&inputs, config).map_err(|e| e.to_string())?;
 
         let (tx, rx): (Sender<Update>, Receiver<Update>) = channel();
@@ -46,7 +43,12 @@ impl Job {
                 while !flag.load(Ordering::Relaxed) {
                     nester.step(&flag);
                     let fitness: Vec<f64> = nester.results().iter().map(|r| r.fitness).collect();
-                    let results = if fitness != last_fitness { nester.results().to_vec() } else { Vec::new() };
+                    let results = if fitness != last_fitness {
+                        // mirrored sheets are nested un-mirrored; flip their layouts back
+                        nester.results().iter().map(|r| deepnest_io::finish_result(&parts, r.clone())).collect()
+                    } else {
+                        Vec::new()
+                    };
                     last_fitness = fitness;
                     let update = Update::Progress {
                         generation: nester.generation(),

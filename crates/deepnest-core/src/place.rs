@@ -266,6 +266,7 @@ pub fn place_parts(
                         source: p.source,
                         id: items[p.item].id,
                         motion: Motion::new(p.rotation, p.x, p.y),
+                        mirrored: false,
                     })
                     .collect(),
             });
