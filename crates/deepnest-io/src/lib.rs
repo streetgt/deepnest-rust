@@ -10,7 +10,7 @@ use std::fmt;
 use std::path::Path as FsPath;
 
 pub use export::{ExportOptions, LengthUnit, export_dxf, export_json, export_svg, sheet_file_name, split_sheets};
-pub use sheet_mirror::{finish_result, nest_inputs};
+pub use sheet_mirror::{MirrorBlock, finish_result, mirror_blocked, nest_inputs};
 pub use model::{Built, Part, Path, Seg, UNITS_PER_INCH, UNITS_PER_MM, build_parts};
 
 #[derive(Debug, Clone, PartialEq)]

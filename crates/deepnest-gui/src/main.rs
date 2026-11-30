@@ -96,6 +96,8 @@ struct App {
 
     nest_camera: Camera,
     show_sheet_dialog: bool,
+    /// Sheet whose mirroring is waiting for the user to confirm the warning.
+    confirm_sheet_mirror: Option<usize>,
     /// Start nesting as soon as the window is up (`--start` on the command line).
     start_pending: bool,
     status: String,
@@ -120,6 +122,7 @@ impl App {
             evaluated: 0,
             nest_camera: Camera::default(),
             show_sheet_dialog: false,
+            confirm_sheet_mirror: None,
             start_pending: startup.start,
             status: "Import SVG or DXF files, add a sheet, then press Start nest.".into(),
             error: None,
@@ -351,6 +354,10 @@ impl App {
         }
         let mut remove = None;
         let mut mirror = None;
+        let mut sheet_toggled = None;
+        // mirroring single parts and mirroring whole sheets exclude each other
+        let blocked: Vec<Option<deepnest_io::MirrorBlock>> =
+            (0..self.parts.len()).map(|i| deepnest_io::mirror_blocked(&self.parts, i)).collect();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.add_enabled_ui(!running, |ui| {
                 egui::Grid::new("parts").num_columns(6).striped(true).spacing([8.0, 4.0]).show(ui, |ui| {
@@ -358,7 +365,9 @@ impl App {
                     ui.strong(format!("Size ({})", unit.suffix()));
                     ui.strong("Sheet").on_hover_text("Tick to use this outline as material to nest on");
                     ui.strong("Qty");
-                    ui.strong("Mirror").on_hover_text("Flip a part left to right, e.g. for a drawing made from the other side. On a sheet, everything nested on it is mirrored too.");
+                    ui.strong("Mirror").on_hover_text(
+                        "Flip a part left to right, e.g. for a drawing made from the other side. On a sheet, everything nested on it is mirrored too. Use one or the other: mirrored parts and mirrored sheets cannot be combined.",
+                    );
                     ui.label("");
                     ui.end_row();
                     for (i, part) in self.parts.iter_mut().enumerate() {
@@ -368,17 +377,21 @@ impl App {
                             self.view = View::Parts;
                         }
                         ui.label(format!("{:.1} × {:.1}", b.width() / unit.factor(), b.height() / unit.factor()));
-                        ui.checkbox(&mut part.is_sheet, "");
+                        if ui.checkbox(&mut part.is_sheet, "").changed() {
+                            sheet_toggled = Some(i);
+                        }
                         ui.add(egui::DragValue::new(&mut part.quantity).range(0..=9999).speed(0.1));
-                        if ui
-                            .selectable_label(part.mirrored, "⬌")
-                            .on_hover_text(match (part.is_sheet, part.mirrored) {
-                                (true, false) => "Mirror this sheet together with everything nested on it",
-                                (false, false) => "Mirror this part",
-                                (_, true) => "Mirrored. Click to flip back.",
-                            })
-                            .clicked()
-                        {
+                        let button = egui::Button::selectable(part.mirrored, "⬌");
+                        let response = ui.add_enabled(blocked[i].is_none(), button);
+                        let response = match (blocked[i], part.is_sheet, part.mirrored) {
+                            (Some(block), _, _) => response.on_disabled_hover_text(block.message()),
+                            (None, _, true) => response.on_hover_text("Mirrored. Click to flip back."),
+                            (None, true, false) => {
+                                response.on_hover_text("Mirror this sheet together with everything nested on it")
+                            }
+                            (None, false, false) => response.on_hover_text("Mirror this part"),
+                        };
+                        if response.clicked() {
                             mirror = Some(i);
                         }
                         if ui.small_button("✖").on_hover_text("Remove").clicked() {
@@ -389,16 +402,81 @@ impl App {
                 });
             });
         });
+        if let Some(i) = sheet_toggled {
+            // A mirrored outline that changes between part and sheet would switch from one
+            // kind of mirroring to the other behind the user's back: start it un-mirrored.
+            if self.parts[i].mirrored {
+                self.parts[i].mirror();
+                self.shapes[i] = PartShape::new(&self.parts[i]);
+                self.status = format!("\"{}\" is no longer mirrored.", self.parts[i].name);
+            }
+        }
         if let Some(i) = mirror {
-            self.parts[i].mirror();
-            self.shapes[i] = PartShape::new(&self.parts[i]);
-            self.selected = Some(i);
-            self.view = View::Parts;
+            let part = &self.parts[i];
+            if part.is_sheet && !part.mirrored {
+                // mirroring a sheet changes every part on it: ask first
+                self.confirm_sheet_mirror = Some(i);
+            } else {
+                self.toggle_mirror(i);
+            }
         }
         if let Some(i) = remove {
             self.parts.remove(i);
             self.shapes.remove(i);
             self.selected = None;
+            self.confirm_sheet_mirror = None;
+        }
+    }
+
+    fn toggle_mirror(&mut self, i: usize) {
+        self.parts[i].mirror();
+        self.shapes[i] = PartShape::new(&self.parts[i]);
+        self.selected = Some(i);
+        self.view = View::Parts;
+    }
+
+    /// The warning shown before a sheet is mirrored.
+    fn sheet_mirror_dialog(&mut self, ctx: &egui::Context) {
+        let Some(i) = self.confirm_sheet_mirror else { return };
+        // the list may have changed while the warning was open
+        if i >= self.parts.len() || deepnest_io::mirror_blocked(&self.parts, i).is_some() || self.running() {
+            self.confirm_sheet_mirror = None;
+            return;
+        }
+        let mut open = true;
+        let mut decision = None;
+        egui::Window::new("Mirror the whole sheet?")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_max_width(380.0);
+                ui.label(format!(
+                    "Every part nested on \"{}\" will be cut mirrored, as if the finished sheet had been turned over.",
+                    self.parts[i].name
+                ));
+                ui.add_space(4.0);
+                ui.label("This applies to all parts on the sheet. While it is on, single parts cannot be mirrored.");
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Mirror sheet").clicked() {
+                        decision = Some(true);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        decision = Some(false);
+                    }
+                });
+            });
+        match decision {
+            Some(true) => {
+                self.confirm_sheet_mirror = None;
+                self.toggle_mirror(i);
+                self.status = format!("\"{}\" is mirrored: everything nested on it comes out mirrored.", self.parts[i].name);
+            }
+            Some(false) => self.confirm_sheet_mirror = None,
+            None if !open => self.confirm_sheet_mirror = None,
+            None => {}
         }
     }
 
@@ -657,6 +735,7 @@ impl eframe::App for App {
         });
 
         self.sheet_dialog(&ctx);
+        self.sheet_mirror_dialog(&ctx);
 
         if let Some(message) = self.error.clone() {
             let mut open = true;

@@ -48,6 +48,44 @@ pub fn finish_result(parts: &[Part], mut result: NestResult) -> NestResult {
     result
 }
 
+/// Why a part or sheet may not be mirrored right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MirrorBlock {
+    /// A sheet cannot be mirrored while individual parts are.
+    PartsAreMirrored,
+    /// A part cannot be mirrored while a sheet is.
+    SheetIsMirrored,
+}
+
+impl MirrorBlock {
+    pub fn message(self) -> &'static str {
+        match self {
+            MirrorBlock::PartsAreMirrored => {
+                "A sheet can only be mirrored when no single part is. Un-mirror the parts first."
+            }
+            MirrorBlock::SheetIsMirrored => {
+                "A sheet is mirrored, which already mirrors every part on it. Un-mirror the sheet to mirror single parts."
+            }
+        }
+    }
+}
+
+/// Mirroring single parts and mirroring whole sheets do not mix: one job uses one or the
+/// other. Returns why `parts[index]` cannot be mirrored, if it cannot. Un-mirroring is
+/// always allowed.
+pub fn mirror_blocked(parts: &[Part], index: usize) -> Option<MirrorBlock> {
+    let target = &parts[index];
+    if target.mirrored {
+        return None;
+    }
+    let others = || parts.iter().enumerate().filter(move |(i, _)| *i != index).map(|(_, p)| p);
+    if target.is_sheet {
+        others().any(|p| !p.is_sheet && p.mirrored).then_some(MirrorBlock::PartsAreMirrored)
+    } else {
+        others().any(|p| p.is_sheet && p.mirrored).then_some(MirrorBlock::SheetIsMirrored)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -112,6 +150,30 @@ mod tests {
         }
         // and the mirrored sheet really is a different shape from the plain one
         assert!(intersection_area(sheet, &plain[0].polygon) < 0.9 * sheet.material_area());
+    }
+
+    #[test]
+    fn part_and_sheet_mirroring_exclude_each_other() {
+        // [sheet, wedge, second wedge]
+        let mut parts = job();
+        parts.push(parts[1].clone());
+        assert_eq!(mirror_blocked(&parts, 0), None);
+        assert_eq!(mirror_blocked(&parts, 1), None);
+
+        // a mirrored part blocks the sheet, but not the other parts
+        parts[1].mirror();
+        assert_eq!(mirror_blocked(&parts, 0), Some(MirrorBlock::PartsAreMirrored));
+        assert_eq!(mirror_blocked(&parts, 2), None);
+        // ... and can always be flipped back
+        assert_eq!(mirror_blocked(&parts, 1), None);
+        parts[1].mirror();
+        assert_eq!(mirror_blocked(&parts, 0), None);
+
+        // a mirrored sheet blocks every part, and can always be flipped back
+        parts[0].mirror();
+        assert_eq!(mirror_blocked(&parts, 1), Some(MirrorBlock::SheetIsMirrored));
+        assert_eq!(mirror_blocked(&parts, 2), Some(MirrorBlock::SheetIsMirrored));
+        assert_eq!(mirror_blocked(&parts, 0), None);
     }
 
     #[test]

@@ -85,7 +85,8 @@ app shows.
 1. **Import** parts (SVG or DXF), or drop files on the window. Every closed outline becomes a part.
 2. Set the **quantity** of each part. **Mirror** flips a part left to right, for
    drawings made from the other side. Mirror a **sheet** and everything nested on it comes
-   out mirrored too, as if the finished sheet had been turned over. Tick **Sheet** on an outline to use it as material, or
+   out mirrored too, as if the finished sheet had been turned over. The two do not mix: a
+   sheet can only be mirrored while no single part is, and the app asks before it does. Tick **Sheet** on an outline to use it as material, or
    use **Add sheet** for a rectangular one.
 3. Press **Start nest**. The layout keeps improving until you press **Stop**.
 4. **Export** as SVG, DXF or JSON. All sheets go into one file, or tick **One file per
