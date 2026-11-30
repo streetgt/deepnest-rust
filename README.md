@@ -137,7 +137,7 @@ For a search that runs until you stop it, drive `deepnest_core::Nester::step` yo
 - **Three optimization modes**: *Gravity* (narrow nest, usable leftover strip),
   *Bounding box* and *Squeeze* (convex hull).
 - **Part rotations**, **spacing** between parts, **quantities** (also from file names such
-  as `bracket.5.svg`), **multiple sheets**, **irregular sheets** and sheets with holes.
+  as `2x bracket.svg`, `bracket x2.svg` or `bracket.5.svg`), **multiple sheets**, **irregular sheets** and sheets with holes.
 - **Common-line awareness**: layouts in which neighbours share cut lines score better.
 - **Exact fits**: two 500 x 1000 parts fill a 1000 x 1000 sheet.
 - **Curves survive**: nesting works on polygons, but SVG export writes the original

@@ -494,7 +494,7 @@ impl App {
                     ui.add(egui::DragValue::new(&mut s.svg_scale).range(1.0..=10000.0).speed(0.5).suffix(" units/in"));
                     ui.end_row();
 
-                    ui.label("Quantity from file name").on_hover_text("bracket.5.svg is imported with quantity 5");
+                    ui.label("Quantity from file name").on_hover_text("Read the quantity from names like \"2x bracket.svg\", \"bracket x2.svg\" or \"bracket.5.svg\"");
                     ui.checkbox(&mut s.quantity_from_file_name, "");
                     ui.end_row();
 

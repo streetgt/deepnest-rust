@@ -28,7 +28,8 @@ OUTPUT:
 
 NESTING:
         --mirror                  Mirror all parts (flip left to right) before nesting
-    -q, --quantity <N>            Copies of every part [default: 1, or from names like part.5.svg]
+    -q, --quantity <N>            Copies of every part [default: 1, or from file names
+                                  like '2x part.svg', 'part x2.svg' or 'part.5.svg']
         --spacing <LEN>           Minimum gap between parts [default: 0]
     -r, --rotations <N>           Orientations to try per part [default: 4]
     -p, --placement <TYPE>        gravity | box | hull [default: gravity]
